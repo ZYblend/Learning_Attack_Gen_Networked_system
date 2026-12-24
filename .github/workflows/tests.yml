@@ -17,5 +17,6 @@ jobs:
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install .
       - run: python -m unittest discover -s tests -v
-      - run: python examples/pressure.py
-      - run: python examples/voltage.py
+      - run: python examples/pipeline.py
+      - run: python examples/ieee14.py
+      - run: python examples/closed_loop.py
