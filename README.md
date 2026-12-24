@@ -1,129 +1,104 @@
-# Generative Vulnerability Assessment for Cyber-Physical Systems
+# Nominal simulations for the networked pipeline and IEEE 14-bus studies
 
-**CPS Monitor** learns what normal sensor readings look like and flags unusual
-windows. It includes a PyTorch variational autoencoder (VAE), a training loop,
-and two small experiments you can run on a CPU.
+This branch translates the physical plant equations from the [MATLAB archive](https://github.com/ZYblend/Learning_Attack_Gen_Networked_system/tree/6702e51c67ca2f5da9844d699265e87ea4baedff)
+into a small PyTorch package. It isolates two numerical checks for comparing
+MATLAB and Python implementations. Both run on CPU in double precision.
 
-| Branch | Contents |
-| --- | --- |
-| [main](https://github.com/ZYblend/Learning_Attack_Gen_Networked_system/tree/main) | Python package for nominal signal generation and anomaly detection |
-| [matlab-archive](https://github.com/ZYblend/Learning_Attack_Gen_Networked_system/tree/matlab-archive) | Original MATLAB and Simulink studies, input data, and saved results |
+The scope is limited to deterministic plant dynamics. The closed-loop Simulink
+experiments, observers, generative training, and published performance results
+are outside this port.
 
-The Python package is a new defensive application of generative modeling.
-Its objective and synthetic examples differ from the research experiments in
-the [publications](#publications-and-patent-application). Use the MATLAB archive
-for the historical research files.
+## Run both examples
 
-## Quick start
-
-Use Python 3.10 or newer with PyTorch 2.2 or newer. The examples generate all
-their data locally. They require no MATLAB installation, data downloads, or GPU.
+From a checkout of `python-nominal`, use Python 3.10 or later.
 
 ```bash
-git clone https://github.com/ZYblend/Learning_Attack_Gen_Networked_system.git
-cd Learning_Attack_Gen_Networked_system
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -e .
-python examples/pressure.py
-python examples/voltage.py
+python -m pip install .
+python examples/pipeline.py
+python examples/ieee14.py
+python -m unittest discover -s tests -v
 ```
 
-On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`.
-For a regular package installation from the checkout, use `python -m pip install .`.
+## Gas pipeline
 
-## What the examples measure
-
-Each script generates 1,024 healthy training windows, 512 independent healthy
-calibration windows, and two held-out sets of 256 windows each. A window raises
-an alarm when its score exceeds the 99th percentile of calibration scores.
-
-| Example | Synthetic event | Healthy windows flagged | Fault windows flagged |
-| --- | --- | ---: | ---: |
-| [Pressure](examples/pressure.py) | One of two gauges drifts by 8 kPa over 32 samples | 2 / 256 | 256 / 256 |
-| [Voltage](examples/voltage.py) | One phase drops 30% for half a cycle of 48 samples | 1 / 256 | 256 / 256 |
-
-These are single seeded CPU runs using Python 3.12 and PyTorch 2.10.0. The
-events are deliberately simple. Results may vary with the runtime and do not
-estimate performance on real equipment. The pressure example also samples
-nominal windows and compares the average pressure drop with the simulated 12 kPa.
-
-## Use the package
-
-Prepare tensors of shape `(windows, time steps, channels)`. Use a fixed sampling
-interval and the same channel order for every split. Split by time or acquisition
-run **before** creating overlapping windows to keep observations from crossing
-between training, calibration, and testing.
+[Pipeline example](examples/pipeline.py) · [PyTorch source](src/cps_baselines/gas.py)
 
 ```python
-import torch
-from cps_monitor import WindowVAE, fit
+from cps_baselines import pipeline
 
-# train, calibration, and test are float32 tensors with shape (N, 32, 2).
-torch.manual_seed(7)
-model = WindowVAE(steps=32, channels=2, hidden=64, latent=4)
-losses = fit(model, train, epochs=30, batch_size=64, lr=0.003)
-threshold = model.calibrate(calibration, quantile=0.99)
-scores = model.score(test)       # one continuous score per window
-alarms = model.predict(test)     # one Boolean per window
-generated = model.sample(16)    # (16, 32, 2), in original units
+t, p = pipeline("linear", steps=100)  # 101 time points, 9 columns in node order
 ```
 
-Use only healthy windows for training and calibration. Inputs must be finite
-and match the model's device and dtype. Handle missing readings upstream.
-Training updates the supplied model in place. Each call to `fit` recomputes
-normalization statistics, starts a new optimizer, and clears the old threshold.
-Create a new model for an independent run.
+The calculation uses the pressure update in the four `myStateTransitionFcn*.m`
+files. It evaluates each pipe once per step and accumulates opposing endpoint
+flows. This replaces the dense node-pair calculation and avoids undefined
+products for absent pipes. Edge geometry stays fixed across steps.
 
-### Model and loss
+| Case | Nodes | Step | Initial reference | Final outlet after 100 steps |
+| --- | ---: | ---: | --- | ---: |
+| `four_node` | 4 | 0.05 s | Calculated equilibrium | 50.000000 |
+| `linear` | 9 | 0.001 s | P_eq_linear.mat | −0.900490 |
+| `tree` | 11 | 0.001 s | P_eq_tree.mat | −1.452664 |
+| `cyclic` | 13 | 0.001 s | P_eq_cyclic.mat | −1.402456 |
 
-[WindowVAE](src/cps_monitor/model.py) standardizes each channel using the
-training mean and population standard deviation. A constant channel uses unit
-scale. The encoder flattens a window and predicts a diagonal Gaussian posterior.
-During training the decoder reconstructs the window from a sampled latent vector.
-For scoring it uses the posterior mean, so repeated scores are deterministic.
+The four-node check starts at the equilibrium calculated in
+`run_pipeline_system.m` instead of the startup vector of zeros. The other
+three cases use the archived `P_eq` arrays and hold `w_eq` constant. Their
+outlet entries start at zero and become negative. These are raw numerical
+outputs of a fixed-flow check. They do not establish physical operating
+pressures or a steady state for the full closed-loop model.
 
-The [training objective](src/cps_monitor/training.py) combines three terms.
-For standardized inputs $x$ and reconstructions $\hat{x}$, let $e=\hat{x}-x$.
+The linear case specifies two different diameters. The default
+`source="setup"` follows `run_pipeline_system_linear.m` (1.5).
+Use `pipeline("linear", source="transition")` to check
+`myStateTransitionFcnLinear.m` (0.8). The latter gives −1.197308 at 0.1 s.
+The archive does not identify whether the difference was deliberate.
 
-$$
-\mathcal{L} = \operatorname{mean}(e^2)
-+ \lambda\operatorname{mean}((e_{t+1}-e_t)^2)
-+ \frac{\beta}{2}\operatorname{mean}(\mu^2+\exp(v)-1-v)
-$$
+## IEEE 14-bus system
 
-- The first term measures reconstruction error across all samples and channels.
-- The second penalizes errors in the change between consecutive readings.
-  Set its weight with `slope_weight` (default 0.25).
-- The third regularizes the latent posterior toward a standard normal prior.
-  Here $\mu$ is the latent mean, $v$ is the log variance, and `beta` defaults to 0.01.
-
-The alarm score uses **only** the first term, averaged within each window.
-A high score indicates a poor fit to the training distribution. It does not
-identify a cause. Monitor false alarms on independent healthy data whenever
-operating conditions change.
-
-### Save and reload
-
-The state dictionary includes learned weights, channel statistics, and the
-calibrated threshold. Construct the same architecture before loading.
+[Grid example](examples/ieee14.py) · [PyTorch source](src/cps_baselines/grid.py)
 
 ```python
-torch.save(model.state_dict(), "monitor.pt")
-restored = WindowVAE(steps=32, channels=2, hidden=64, latent=4)
-restored.load_state_dict(torch.load("monitor.pt", map_location="cpu", weights_only=True))
-restored.eval()
-alarms = restored.predict(test)
+from cps_baselines import ieee14
+
+t, x = ieee14()                 # 801 samples from 0 to 8 seconds
+delta, omega = x.split(5, dim=1)  # generator bus order 1, 2, 3, 6, 8
 ```
 
-## Development
+The example starts from zero generator state and holds generator input
+deviations at zero. It uses the deterministic demand profile stored in the
+Signal Builder block of `bus_system.slx`, without noise or controller feedback.
 
-Run the [tests](tests/test_monitor.py) from the checkout after installation.
+- `bus14_PSCAD.m` supplies the branch reactances and generator parameters.
+- `run_bus_system.m` defines the generator-first bus ordering and state
+  matrices. The network Laplacian retains the script's reactance weights.
+  One linear solve supplies both coupling terms by symmetry.
+- `discretize_linear_model.m` uses a matrix exponential for the state
+  transition and trapezoidal integration for the input term at 0.01 s.
+
+## Numerical verification
+
+The [independent comparison](tests/validate_archive.py) reads the MATLAB
+tables, MAT files and archived Signal Builder breakpoints directly. It uses
+dense NumPy operations and SciPy's matrix exponential to compare every time
+step for the three larger pipeline cases and the IEEE 14-bus response.
+The [unit tests](tests/test_baselines.py) also check the four-node equilibrium,
+diameter variants, discretizer, load breakpoints and selected trajectory values.
+
+To repeat the independent check from this repository, use the exact archive
+revision because the Signal Builder record layout is specific to that file.
 
 ```bash
-python -m unittest discover -s tests -v
-python -m pip wheel --no-deps . -w dist
+git worktree add --detach ../matlab-reference 6702e51c67ca2f5da9844d699265e87ea4baedff
+python -m pip install scipy
+python tests/validate_archive.py ../matlab-reference
 ```
+
+The comparison reports the maximum absolute difference for each run and
+fails above 1e-11. This checks two implementations of the same equations.
+Direct comparison with MATLAB and Simulink trajectories remains unverified.
 
 ## Publications and patent application
 
