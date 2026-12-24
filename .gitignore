@@ -1,17 +1,11 @@
-# MATLAB editor backups and Simulink caches
-*.asv
-*.m~
-*.slxc
-*.autosave
-slprj/
-*_grt_rtw/
-*_ert_rtw/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.ruff_cache/
+.pytest_cache/
+*.pt
+*.pth
 .DS_Store
-
-# Keep the historical files tracked while excluding new local outputs.
-**/networks/**/*.mat
-**/training_dataset/**/*.mat
-**/training_performance/**/*.mat
-**/test_performance/**/*.mat
-**/results/**/*.mat
-**/results/**/*.fig

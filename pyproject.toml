@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cps-monitor"
+version = "0.1.0"
+description = "Nominal sensor window modeling and anomaly detection with PyTorch"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.2"]
+
+[project.urls]
+Repository = "https://github.com/ZYblend/Learning_Attack_Gen_Networked_system"
+
+[tool.setuptools.packages.find]
+where = ["src"]

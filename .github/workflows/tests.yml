@@ -1,0 +1,21 @@
+name: Python tests
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU PyTorch and package
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install .
+      - run: python -m unittest discover -s tests -v
+      - run: python examples/pressure.py
+      - run: python examples/voltage.py
