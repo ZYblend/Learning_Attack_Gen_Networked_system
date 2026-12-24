@@ -1,16 +1,14 @@
-# Networked_pipeline_system
+# Networked gas pipeline
 
-Please refer to the paper:
-- Conference version: [**submitted**]
-> Y. Zheng and O. M. Anubi, "Data-driven Vulnerability Analysis of Networked Pipeline System," in 7th IEEE Conference on Control Technology and Applications, 2023.
+The [2023 CCTA paper](https://doi.org/10.1109/CCTA54093.2023.10252914) describes the four-node study.
+The [2026 ACM article](https://doi.org/10.1145/3776543) covers the larger network topologies.
 
-- Journal vesion: [**In Progress**]
-> Y. Zheng and O. M. Anubi, "Physics-guided Attack Generative Model for Vulnerability Analysis of Cyber-Physical Systems," in IEEE Transactions on Industrial Informatics, 2023.
+| Model | Directory |
+| --- | --- |
+| Four-node demonstration | [four_node_demo](pipeline_system/four_node_demo/) |
+| Linear | [linear_topology](pipeline_system/linear_topology/) |
+| Tree | [tree_topology](pipeline_system/tree_topology/) |
+| Cyclic | [cyclic_topology](pipeline_system/cyclic_topology/) |
 
-![sim_pipeline](https://user-images.githubusercontent.com/36635562/218852849-8d399a35-7403-458d-813f-08d657ff8c37.png)
-
-- Training Performance:
-![train_performance_sim](https://user-images.githubusercontent.com/36635562/218855290-446ccb8f-cd04-4f6e-a66f-2d0b0bc61248.png)
-
-# Network IEEE 14-bus System
-
+[Topology illustration](pipeline_system/Different-kinds-of-pipeline-network-topologies.png) ·
+[Saved figures](results/) · [All references](../README.md#publications-and-patent-application)
