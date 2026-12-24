@@ -81,7 +81,11 @@ closed = ieee14_closed_loop()
 
 `ieee14_closed_loop()` adds the archived PI tracker (`Kp = 2`, `Ki = 0.3`) and the observer residual. The Simulink plant advances from the observer state. MATLAB computed the observer gain with `place`. This package places the same discrete poles on nine independent measurement rows, because `C_obsv` has rank 9.
 
-The archived `nominal_index.mat` stores a historical closed-loop log. The reconstructed closed-loop generator angles follow that log closely in shape (correlation above 0.999 on the largest channel) but not in amplitude. The maximum absolute difference is about 0.034. The saved peak is about 0.037, and the reconstructed peak is about 0.071. Direct Simulink replay was not available in this environment, so that amplitude gap remains unresolved.
+The archived `nominal_index.mat` stores a historical closed-loop log from 8 March 2023. The reconstructed generator angles follow that file in shape, but the amplitudes differ. The maximum absolute difference is about 0.034. The saved peak is about 0.037, and the reconstructed peak is about 0.071.
+
+That file is not the only archived closed-loop record. Later Simulink logs from 15 March 2023, stored with the IEEE result files, match the Python closed loop through 1 s. The maximum absolute difference on that interval is about 8.2e-5, and each channel is within 0.1 percent of the logged angle at 1 s. `nominal_index.mat` equals those later logs at 0 s and 0.01 s, then diverges. At 1 s its five channels are about 0.47, 0.68, 0.73, 0.52, and 0.63 of the later logged angles, so the gap is not a single scale factor.
+
+The committed demand block, signal profile, PI tracker, and plant equations are the same in the 8 March model and the current archive. Direct Simulink replay was not available, so the reason `nominal_index.mat` left the later logs is still unknown. The Python trajectory was not rescaled to force a match. The noise-free loop also starts at zero, while both saved logs are nonzero at 0.01 s. That first-sample offset is separate from the later amplitude gap.
 
 ## Numerical verification
 

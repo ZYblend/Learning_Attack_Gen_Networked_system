@@ -1,4 +1,4 @@
-"""Compare the IEEE closed loop with the archived nominal_index.mat trajectory."""
+"""Compare the IEEE closed loop with archived nominal and simulation logs."""
 
 import sys
 from pathlib import Path
@@ -23,11 +23,35 @@ opened = ieee14()[1][:, :5].numpy()
 print("saved yc shape", saved.shape)
 print("closed-loop max |delta|", np.max(np.abs(closed)))
 print("saved max |yc|", np.max(np.abs(saved)))
-print("closed-loop vs saved max abs", np.max(np.abs(closed - saved)))
-print("open-loop vs saved max abs", np.max(np.abs(opened - saved)))
+print("closed-loop vs nominal_index max abs", np.max(np.abs(closed - saved)))
+print("open-loop vs nominal_index max abs", np.max(np.abs(opened - saved)))
 print("closed-loop residual max", float(ieee14_closed_loop()["residual"].max()))
 print("saved residual max", float(np.max(saved_residual)))
+
+# Later result files store 5-by-801 angle logs. Compare only the first second,
+# before the archived attack-start time of 2 s. The attack records are not used.
+logs = {
+    "ramp": ("results/Ramp_attack/time_series_test_data.mat", "#refs#/hb"),
+    "pulse": ("results/Pulse_attack/time_series_test_data.mat", "#refs#/U"),
+    "sin": ("results/Sin_attack/time_series_test_data.mat", "#refs#/U"),
+}
+for name, (relative, key) in logs.items():
+    log_path = source / "IEEE_bus_system" / relative
+    if not log_path.exists():
+        print(name, "log missing")
+        continue
+    with h5py.File(log_path, "r") as handle:
+        logged = np.array(handle[key]).T
+    window = slice(0, 101)
+    print(
+        name,
+        "log vs python t<=1",
+        np.max(np.abs(logged[window] - closed[window])),
+        "log vs nominal_index t<=1",
+        np.max(np.abs(logged[window] - saved[window])),
+    )
+
 print(
-    "The archived nominal index is a historical Simulink log. "
-    "A direct closed-loop match is not claimed when the difference is large."
+    "nominal_index.mat matches the later logs at the first two samples and then diverges. "
+    "The Python closed loop is not rescaled to follow nominal_index.mat."
 )
